@@ -1,0 +1,8 @@
+# Pre-baked sandbox image with pytest pre-installed for faster runs.
+# Build: docker build -f Dockerfile.sandbox -t reprofirst-sandbox:3.11 .
+# Then set SANDBOX_IMAGE=reprofirst-sandbox:3.11 in .env
+FROM python:3.11-slim
+
+RUN pip install --no-cache-dir --upgrade pip pytest
+
+WORKDIR /work

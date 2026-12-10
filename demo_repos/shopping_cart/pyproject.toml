@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shopping-cart"
+version = "0.1.0"
+description = "E-commerce shopping cart with sale items and coupon support."
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+include = ["shopping_cart*"]
