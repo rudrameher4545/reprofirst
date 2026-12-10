@@ -10,14 +10,14 @@ setup:
 	cd frontend && npm install
 
 backend:
-	$(VENV)/uvicorn backend.app:app --reload --port 8000
+	$(VENV)/uvicorn backend.app:app --reload --reload-dir backend --port 8000
 
 frontend:
 	cd frontend && npm run dev
 
 dev:
 	@echo "Starting ReproFirst backend (:8000) and frontend (:5173)..."
-	@$(VENV)/uvicorn backend.app:app --reload --port 8000 & \
+	@$(VENV)/uvicorn backend.app:app --reload --reload-dir backend --port 8000 & \
 	BACKEND_PID=$$!; \
 	trap "kill $$BACKEND_PID 2>/dev/null" EXIT; \
 	cd frontend && npm run dev

@@ -87,7 +87,12 @@ class Sandbox:
         self.client = docker.from_env() if self.backend == "docker" else None
         self.container = None
         self._venv_dir = self.root / ".sandbox_venv"
-        self._venv_python = self._venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        self._needs_venv = self.backend == "local" and (self.workspace / "requirements.txt").exists()
+        self._venv_python = (
+            self._venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+            if self._needs_venv
+            else Path(sys.executable)
+        )
 
     def start(self) -> None:
         if self.backend == "docker":
@@ -101,8 +106,7 @@ class Sandbox:
                 mem_limit="1g",
                 nano_cpus=2_000_000_000,
             )
-        else:
-            # Create lightweight isolated venv sharing system site-packages for fast offline pytest
+        elif self._needs_venv:
             subprocess.run(
                 [sys.executable, "-m", "venv", "--system-site-packages", str(self._venv_dir)],
                 check=True,
@@ -119,8 +123,9 @@ class Sandbox:
             return res.exit_code, res.output.decode(errors="replace")
 
         env = os.environ.copy()
-        env["VIRTUAL_ENV"] = str(self._venv_dir)
-        env["PATH"] = f"{self._venv_python.parent}{os.pathsep}{env.get('PATH', '')}"
+        if self._needs_venv:
+            env["VIRTUAL_ENV"] = str(self._venv_dir)
+            env["PATH"] = f"{self._venv_python.parent}{os.pathsep}{env.get('PATH', '')}"
         env["PYTHONPATH"] = str(self.workspace)
         try:
             proc = subprocess.run(
@@ -161,7 +166,7 @@ class Sandbox:
                 pass
             return log
 
-        # Local sandbox: verify pytest is available, then install editable package if needed
+        # Local sandbox: verify pytest is available; only create/install into a venv if requirements.txt exists
         code, out = self.exec(f'"{self._venv_python}" -m pytest --version', settings.install_timeout)
         log += out
         if code != 0:
@@ -170,7 +175,7 @@ class Sandbox:
             if code != 0:
                 raise RuntimeError(f"Failed to install pytest in local sandbox:\n{out[-2000:]}")
 
-        if (self.workspace / "requirements.txt").exists():
+        if self._needs_venv and (self.workspace / "requirements.txt").exists():
             code, out = self.exec(
                 f'"{self._venv_python}" -m pip install -q -r requirements.txt',
                 settings.install_timeout,
@@ -179,23 +184,12 @@ class Sandbox:
             if code != 0:
                 raise RuntimeError(f"Install failed (requirements.txt):\n{out[-2000:]}")
 
-        if (self.workspace / "pyproject.toml").exists() or (self.workspace / "setup.py").exists():
-            # --no-build-isolation avoids network access when setuptools is already installed
+        if self._needs_venv and ((self.workspace / "pyproject.toml").exists() or (self.workspace / "setup.py").exists()):
             code, out = self.exec(
                 f'"{self._venv_python}" -m pip install -q --no-build-isolation --no-deps -e .',
                 settings.install_timeout,
             )
             log += out
-            if code != 0:
-                # Fallback to standard editable install if build dependencies are needed
-                code2, out2 = self.exec(
-                    f'"{self._venv_python}" -m pip install -q -e .',
-                    settings.install_timeout,
-                )
-                log += out2
-                if code2 != 0:
-                    # PYTHONPATH already points to workspace, so pure-Python packages still import cleanly
-                    log += "\n[Note: editable install skipped; using PYTHONPATH=workspace]"
         return log
 
     def run_tests(self, target: str = "") -> TestResult:

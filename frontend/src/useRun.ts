@@ -358,7 +358,13 @@ export function useRun() {
   }, []);
 
   const start = useCallback(
-    async (opts: { repo: string; issueText?: string; issueUrl?: string }) => {
+    async (opts: {
+      repo: string;
+      issueText?: string;
+      issueUrl?: string;
+      provider?: string;
+      model?: string;
+    }) => {
       esRef.current?.close();
       startedAtRef.current = Date.now();
       logSeqRef.current = 1;
@@ -377,6 +383,8 @@ export function useRun() {
             repo: opts.repo,
             issue_text: opts.issueText || null,
             issue_url: opts.issueUrl || null,
+            provider: opts.provider || null,
+            model: opts.model || null,
           }),
         });
         if (!res.ok) {

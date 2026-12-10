@@ -109,7 +109,7 @@ reprofirst/
 
 - **Python 3.11+** (`python3 --version`)
 - **Node.js 20+** (`node --version`)
-- **Anthropic API Key** (for live Claude runs; optional if using Demo Replay mode)
+- **An LLM API Key** — supports **Anthropic Claude**, **Google Gemini**, or **DeepSeek** (configure inside Dashboard **Settings** or in `.env`; optional if using Demo Replay mode)
 - **Docker Desktop** (recommended for full container + network-off isolation; if unavailable, `SANDBOX_MODE=auto` automatically falls back to an isolated per-run local virtualenv so you can still run immediately)
 
 ### 1. Clone & Configure Environment
@@ -119,8 +119,8 @@ git clone https://github.com/rudrameher4545/reprofirst.git
 cd reprofirst
 
 cp .env.example .env
-# Open .env and set ANTHROPIC_API_KEY=sk-ant-...
-# (Skip this for now if you only want to try --demo-replay; no key needed.)
+# Open .env and set ANTHROPIC_API_KEY, GEMINI_API_KEY, or DEEPSEEK_API_KEY
+# (Or configure providers & keys directly inside Dashboard → Settings; skip for --demo-replay.)
 ```
 
 `.env` is git-ignored, so your key never gets committed. Never put it in `.env.example`.
@@ -195,7 +195,7 @@ Or in two terminals:
 ```bash
 # Terminal 1: Backend API + SSE
 source .venv/bin/activate
-uvicorn backend.app:app --reload --port 8000
+uvicorn backend.app:app --reload --reload-dir backend --port 8000
 
 # Terminal 2: React Dashboard
 cd frontend && npm run dev
@@ -220,9 +220,14 @@ Open **[http://localhost:5173](http://localhost:5173)**:
 #### Example 1: Main Demo (`shopping_cart` — Double Coupon Bug)
 
 ```bash
+# Default provider (from .env or Dashboard Settings)
 reprofirst run \
   --issue demo_repos/shopping_cart/ISSUE.md \
   --repo demo_repos/shopping_cart
+
+# Or override provider & model per run (anthropic | gemini | deepseek)
+reprofirst run --issue demo_repos/shopping_cart/ISSUE.md --repo demo_repos/shopping_cart --provider gemini --model gemini-2.5-flash
+reprofirst run --issue demo_repos/shopping_cart/ISSUE.md --repo demo_repos/shopping_cart --provider deepseek --model deepseek-chat
 ```
 
 Expected flow in terminal:

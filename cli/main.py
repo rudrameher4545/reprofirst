@@ -9,6 +9,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 
 from backend.agent.orchestrator import run as run_pipeline
+from backend.agent.providers import PROVIDER_CATALOG, SUPPORTED_PROVIDERS, get_api_key, is_key_set
 from backend.config import settings
 from backend.demo_replay import DEMO_SCRIPTS, make_demo_phase_runner
 from backend.events import EventBus
@@ -38,7 +39,9 @@ def printer(ev: dict[str, Any]) -> None:
     if t == "run_started":
         con.print(
             Panel(
-                f"Run ID: [bold]{ev['run_id']}[/]   Sandbox: [bold]{ev.get('sandbox_backend', 'auto')}[/]",
+                f"Run ID: [bold]{ev['run_id']}[/]   "
+                f"Provider: [bold]{ev.get('provider', settings.reprofirst_provider)}/{ev.get('model', settings.reprofirst_model)}[/]   "
+                f"Sandbox: [bold]{ev.get('sandbox_backend', 'auto')}[/]",
                 title="ReproFirst",
                 border_style="cyan",
             )
@@ -96,6 +99,10 @@ def printer(ev: dict[str, Any]) -> None:
 def run(
     issue: str = typer.Option(..., "--issue", "-i", help="GitHub issue URL or local ISSUE.md path"),
     repo: str = typer.Option(..., "--repo", "-r", help="GitHub repo URL, local path, or demo name"),
+    provider: str = typer.Option(
+        None, "--provider", "-p", help="LLM provider override: anthropic, gemini, or deepseek"
+    ),
+    model: str = typer.Option(None, "--model", "-m", help="Model ID override"),
     open_pr: bool = typer.Option(False, "--open-pr", help="Open a GitHub PR if the run reaches FIXED"),
     sandbox_mode: str = typer.Option(
         None, "--sandbox", help="Override SANDBOX_MODE (auto, docker, or local)"
@@ -128,6 +135,16 @@ def run(
             raise typer.Exit(code=1)
         issue_text = issue_path.read_text(encoding="utf-8")
 
+    active_provider = (provider or settings.reprofirst_provider).lower()
+    if active_provider not in SUPPORTED_PROVIDERS:
+        con.print(f"[red]Unsupported provider:[/] {active_provider}. Choose from: {', '.join(SUPPORTED_PROVIDERS)}")
+        raise typer.Exit(code=1)
+    active_model = model or (
+        PROVIDER_CATALOG[active_provider]["default_model"]
+        if provider and not model
+        else settings.reprofirst_model
+    )
+
     bus = EventBus()
     bus.subscribe(printer)
 
@@ -139,7 +156,11 @@ def run(
             raise typer.Exit(code=1)
         phase_runner = make_demo_phase_runner(demo_name, step_delay=0.25)
 
-    kwargs: dict[str, Any] = {"sandbox_mode": sandbox_mode}
+    kwargs: dict[str, Any] = {
+        "sandbox_mode": sandbox_mode,
+        "provider": active_provider,
+        "model": active_model,
+    }
     if phase_runner is not None:
         kwargs["phase_runner"] = phase_runner
 
@@ -176,9 +197,8 @@ def demos() -> None:
 
 @app.command()
 def check() -> None:
-    """Check environment readiness (API key, sandbox backend, demo repos)."""
+    """Check environment readiness (LLM providers, sandbox backend, demo repos)."""
     docker_ok = is_docker_available()
-    key_ok = bool(settings.anthropic_api_key and not settings.anthropic_api_key.startswith("sk-ant-your"))
 
     table = Table(title="ReproFirst Environment Check")
     table.add_column("Check", style="cyan")
@@ -186,21 +206,28 @@ def check() -> None:
     table.add_column("Details", style="dim")
 
     table.add_row(
-        "Anthropic API Key",
-        "[green]CONFIGURED[/]" if key_ok else "[yellow]NOT SET[/]",
-        "Ready for live Claude runs" if key_ok else "Set ANTHROPIC_API_KEY in .env (or use --demo-replay)",
-    )
-    table.add_row(
-        "Model",
+        "Active Provider",
         "[green]OK[/]",
-        settings.reprofirst_model,
+        f"{settings.reprofirst_provider} / {settings.reprofirst_model}",
     )
+    for pid in SUPPORTED_PROVIDERS:
+        meta = PROVIDER_CATALOG[pid]
+        ok = is_key_set(get_api_key(pid))
+        table.add_row(
+            meta["label"],
+            "[green]CONFIGURED[/]" if ok else "[yellow]NOT SET[/]",
+            f"{meta['env_var']} (default: {meta['default_model']})",
+        )
     table.add_row(
         "Docker Sandbox",
         "[green]AVAILABLE[/]" if docker_ok else "[yellow]UNAVAILABLE[/]",
         f"SANDBOX_MODE={settings.sandbox_mode} (image: {settings.sandbox_image})",
     )
-    demo_count = len([p for p in Path("demo_repos").iterdir() if (p / "ISSUE.md").exists()]) if Path("demo_repos").exists() else 0
+    demo_count = (
+        len([p for p in Path("demo_repos").iterdir() if (p / "ISSUE.md").exists()])
+        if Path("demo_repos").exists()
+        else 0
+    )
     table.add_row(
         "Demo Repos",
         "[green]OK[/]" if demo_count == 3 else "[red]MISSING[/]",

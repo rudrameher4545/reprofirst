@@ -29,3 +29,36 @@ def test_start_run_validation():
 
     resp2 = client.post("/api/runs", json={"repo": "shopping_cart"})
     assert resp2.status_code == 400
+
+
+def test_settings_get_and_update():
+    resp = client.get("/api/settings")
+    assert resp.status_code == 200
+    data = resp.json()
+    provider_ids = [p["id"] for p in data["providers"]]
+    assert provider_ids == ["anthropic", "gemini", "deepseek"]
+
+    # Update provider & model in-memory without touching local .env
+    upd = client.put(
+        "/api/settings",
+        json={"provider": "gemini", "model": "gemini-2.5-flash", "persist_to_env": False},
+    )
+    assert upd.status_code == 200
+    assert upd.json()["provider"] == "gemini"
+    assert upd.json()["model"] == "gemini-2.5-flash"
+
+    # Switch to deepseek and verify default model aligns automatically
+    upd2 = client.put(
+        "/api/settings",
+        json={"provider": "deepseek", "persist_to_env": False},
+    )
+    assert upd2.status_code == 200
+    assert upd2.json()["provider"] == "deepseek"
+    assert upd2.json()["model"] == "deepseek-chat"
+
+    # Restore anthropic default
+    client.put(
+        "/api/settings",
+        json={"provider": "anthropic", "model": "claude-sonnet-4-5-20250929", "persist_to_env": False},
+    )
+

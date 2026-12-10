@@ -14,6 +14,7 @@ from backend.agent.guardrails import (
 )
 from backend.agent.loop import Budget, run_phase
 from backend.agent.tools import ToolContext
+from backend.config import settings
 from backend.events import EventBus
 from backend.sandbox.docker_runner import Sandbox, TestResult
 
@@ -28,13 +29,23 @@ def run(
     run_id: str | None = None,
     sandbox_mode: str | None = None,
     runs_dir: Path | None = None,
+    provider: str | None = None,
+    model: str | None = None,
     phase_runner=run_phase,
 ) -> dict[str, Any]:
     """Execute the deterministic 8-phase ReproFirst state machine."""
     started = time.time()
-    budget = Budget()
+    active_provider = (provider or settings.reprofirst_provider).lower()
+    active_model = model or settings.reprofirst_model
+    budget = Budget(provider=active_provider, model=active_model)
     sb = Sandbox(repo_path, run_id=run_id, mode=sandbox_mode, runs_dir=runs_dir)
-    bus.emit("run_started", run_id=sb.run_id, sandbox_backend=sb.backend)
+    bus.emit(
+        "run_started",
+        run_id=sb.run_id,
+        sandbox_backend=sb.backend,
+        provider=active_provider,
+        model=active_model,
+    )
     ctx = ToolContext(sandbox=sb, phase="SETUP")
 
     understanding: dict[str, Any] | None = None
@@ -273,6 +284,8 @@ def finish(bus: EventBus, sb: Sandbox, budget: Budget, status: str, **kw: Any) -
         "status": status,
         "elapsed_seconds": elapsed,
         "sandbox_backend": sb.backend,
+        "provider": budget.provider,
+        "model": budget.model,
         "tokens": {
             "input": budget.input,
             "output": budget.output,
