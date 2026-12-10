@@ -45,9 +45,9 @@ PROVIDER_CATALOG: dict[str, dict[str, Any]] = {
         "id": "deepseek",
         "label": "DeepSeek",
         "env_var": "DEEPSEEK_API_KEY",
-        "default_model": "DeepSeek-V4.1-Flash-1017",
+        "default_model": "deepseek-flash",
         "models": [
-            {"id": "DeepSeek-V4.1-Flash-1017", "label": "DeepSeek V4.1 Flash (1017)", "in_mtok": 0.14, "out_mtok": 0.28},
+            {"id": "deepseek-flash", "label": "DeepSeek Flash", "in_mtok": 0.14, "out_mtok": 0.28},
             {"id": "deepseek-chat", "label": "DeepSeek Chat (V3)", "in_mtok": 0.27, "out_mtok": 1.10},
             {"id": "deepseek-reasoner", "label": "DeepSeek Reasoner (R1)", "in_mtok": 0.55, "out_mtok": 2.19},
         ],

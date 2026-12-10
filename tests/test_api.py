@@ -54,7 +54,7 @@ def test_settings_get_and_update():
     )
     assert upd2.status_code == 200
     assert upd2.json()["provider"] == "deepseek"
-    assert upd2.json()["model"] == "DeepSeek-V4.1-Flash-1017"
+    assert upd2.json()["model"] == "deepseek-flash"
 
     # Restore anthropic default
     client.put(
