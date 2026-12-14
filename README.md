@@ -6,6 +6,8 @@ ReproFirst is an AI debugging agent built for Python + `pytest` repositories tha
 
 ---
 
+The [initial implementation](https://github.com/rudrameher4545/reprofirst/commit/438a491) credits Claude Haiku 5.5 as co-author.
+
 ## Why ReproFirst?
 
 Most AI coding tools hand you a diff and ask you to trust it. ReproFirst flips the workflow to **proof first, patch second**:
